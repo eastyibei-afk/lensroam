@@ -27,7 +27,7 @@ export const continents = ['亚洲', '欧洲', '美洲', '大洋洲', '中东', 
 export const languages: Record<string, string> = {
   zh: '中文', id: '印尼语', km: '高棉语', th: '泰语', en: '英语', ja: '日语', ko: '韩语',
   fr: '法语', es: '西班牙语', de: '德语', it: '意大利语', vi: '越南语', ms: '马来语',
-  ar: '阿拉伯语', ru: '俄语', tr: '土耳其语', pt: '葡萄牙语', lo: '老挝语',
+  ar: '阿拉伯语', ru: '俄语', tr: '土耳其语', el: '希腊语', pt: '葡萄牙语', lo: '老挝语',
 }
 
 export async function request(url: string, init: RequestInit = {}, timeout = 8000) {

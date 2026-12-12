@@ -10,6 +10,8 @@ import type { Checklist, Country, Expense, History, Item, Phrase, Spot, SyncReco
 
 const previousCatalog = [...southeastAsiaDeep, ...globalCountries]
 const upgrades = new Map(majorRegionsDeep.map(country => [country.code, country]))
+export const catalogVersion = 4
+const addedInV4 = new Set(['TR', 'GR'])
 export const catalog = previousCatalog.map(country => upgrades.get(country.code) ?? country)
 const sample = {
   name: '2026 东南亚三国拍摄之旅（印尼·柬埔寨·泰国）', start: '2026-01-01', end: '2026-12-31',
@@ -39,7 +41,8 @@ export class Database extends Dexie {
     super(name)
     this.version(1).stores(schema)
     this.version(2).stores(schema).upgrade(transaction => upgradeLegacyCatalog(transaction))
-    this.version(3).stores(schema).upgrade(transaction => upgradeCatalog(transaction))
+    this.version(3).stores(schema).upgrade(transaction => upgradeCatalog(transaction, 2, 3))
+    this.version(4).stores(schema).upgrade(transaction => upgradeCatalog(transaction, 3, 4))
     for (const table of this.tables as Table<SyncRecord>[]) {
       table.hook('creating', (_, row) => {
         if (table.name !== 'countries') row.syncId ??= createSyncId()
@@ -66,14 +69,20 @@ export function upgradePlaceholder(current: Country): Country {
   if (!unchanged || current.sources?.length || current.cities.length !== 1 ||
     city.name !== original.name || city.lat !== original.lat || city.lon !== original.lon ||
     (city.timeZone && city.timeZone !== original.timeZone) || city.utcOffset !== undefined) return current
-  return { ...current, level: 'deep', guide: next.guide, visa: next.visa, rules: next.rules,
+  return { ...current, level: 'deep', language: next.language, guide: next.guide, visa: next.visa, rules: next.rules,
     emergency: next.emergency, sources: next.sources, cities: next.cities, updatedAt: current.updatedAt ?? 0 }
 }
 
-export async function upgradeCatalog(tables: Tables) {
+export async function upgradeCatalog(tables: Tables, from = 2, to = catalogVersion) {
+  // 只补跨版本新增的内容，避免恢复用户在旧目录中主动删除的机位或卡片。
+  const included = (code: string) => {
+    const version = addedInV4.has(code) ? 4 : 3
+    return from < version && version <= to
+  }
   const countries: Table<Country, string> = tables.table('countries')
   if (!await countries.count()) return
   for (const country of majorRegionsDeep) {
+    if (!included(country.code)) continue
     const current = await countries.get(country.code)
     if (!current) await countries.add({ ...country, updatedAt: 0 })
     else {
@@ -90,7 +99,7 @@ export async function upgradeCatalog(tables: Tables) {
   for (const [name, rows] of [['photoSpots', majorSpots], ['phraseCards', majorPhrases]] as const) {
     const table = tables.table(name)
     const existing = new Set((await table.toArray()).map(row => row.syncId))
-    const missing = rows.filter(row => !existing.has(row.syncId))
+    const missing = rows.filter(row => included(row.country) && !existing.has(row.syncId))
     if (missing.length) await table.bulkAdd(missing)
   }
 }
@@ -103,7 +112,7 @@ export async function upgradeLegacyCatalog(tables: Tables) {
       await countries.add({ ...updated, updatedAt: 0 })
       continue
     }
-    // 新增深度国家统一留到 v3 判断，避免先给自定义城市强行补入默认值。
+    // 新增深度国家留到对应目录版本判断，避免先给自定义城市强行补入默认值。
     if (upgrades.has(updated.code)) continue
     const old = legacySoutheastAsia.find(entry => entry.code === updated.code)
     const fields = ['guide', 'visa', 'rules', 'emergency'] as const

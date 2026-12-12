@@ -1,6 +1,6 @@
 import type { Table } from 'dexie'
 import type { Country, SyncRecord } from '../types'
-import { createSyncId, db, upgradeCatalog, upgradeLegacyCatalog, upgradePlaceholder, type Database } from './index'
+import { catalogVersion, createSyncId, db, upgradeCatalog, upgradeLegacyCatalog, upgradePlaceholder, type Database } from './index'
 
 const fields = {
   countries: { text: ['code', 'name', 'english', 'continent', 'flag', 'language', 'currency', 'plug', 'level', 'guide', 'visa', 'rules', 'emergency', 'notes'], number: ['rate'] },
@@ -80,7 +80,7 @@ export function validateSnapshot(value: unknown): Snapshot {
 export async function createSnapshot(database = db): Promise<Snapshot> {
   return database.transaction('r', database.tables, async () => {
     const entries = await Promise.all(names.map(async name => [name, await database.table(name).toArray()]))
-    return { version: 2, catalogVersion: 3, ...Object.fromEntries(entries) } as Snapshot
+    return { version: 2, catalogVersion, ...Object.fromEntries(entries) } as Snapshot
   })
 }
 
@@ -94,7 +94,7 @@ export async function replaceSnapshot(value: unknown, database = db) {
         ? { ...row, updatedAt: row.updatedAt ?? 0, syncId: row.syncId ?? '' } : row))
     }
     if (snapshot.version === 1) await upgradeLegacyCatalog(database)
-    if (snapshot.catalogVersion !== 3) await upgradeCatalog(database)
+    if ((snapshot.catalogVersion ?? 2) < catalogVersion) await upgradeCatalog(database, snapshot.catalogVersion)
   })
 }
 

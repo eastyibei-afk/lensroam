@@ -9,7 +9,8 @@ const easa = link('EASA 境外飞手指南', 'https://www.easa.europa.eu/en/faq/
 const registration = '来自 EASA 区外，使用带相机的非玩具无人机，即使不足 250 克通常也须在首个计划飞行的成员国登记运营人。已有有效的成员国登记无需重复注册，另按机型和类别核查培训要求。'
 
 // 复用原库的币种、插头和语言，保留原始占位值供迁移比对。
-type Profile = Required<Pick<Country, 'cities' | 'guide' | 'visa' | 'rules' | 'emergency' | 'sources'>>
+type Profile = Required<Pick<Country, 'cities' | 'guide' | 'visa' | 'rules' | 'emergency' | 'sources'>> & { language?: string }
+const batteries = link('IATA 锂电池携带指南', 'https://www.iata.org/contentassets/6fea26dd84d24b26a7a1fd5788561d6e/passengers_travelling_with_lithium_batteries.pdf')
 function profile(code: string, data: Profile): Country {
   const base = globalCountries.find(country => country.code === code)
   if (!base) throw new Error('缺少国家基础资料 ' + code)
@@ -118,5 +119,40 @@ export const majorRegionsDeep = [
     emergency: '紧急救援拨 112。提供道路编号、行驶方向和定位，出发前把路线留给联系人。',
     sources: [link('冰岛签证', 'https://island.is/en/get-a-visa'), euVisa, easa, link('ICETRA 飞行规则', 'https://island.is/en/drone-rules'),
       link('瓦特纳冰川国家公园', 'https://www.vatnajokulsthjodgardur.is/en/thenationalpark/drone-rules'), link('SafeTravel', 'https://safetravel.is/'), link('道路状况', 'https://umferdin.is/en')],
+  }),
+  profile('TR', {
+    cities: [
+      { name: '伊斯坦布尔', lat: 41.01, lon: 28.98, timeZone: 'Europe/Istanbul', utcOffset: 3 },
+      { name: '格雷梅（卡帕多奇亚）', lat: 38.6431, lon: 34.8289, timeZone: 'Europe/Istanbul', utcOffset: 3 },
+      { name: '棉花堡', lat: 37.9164, lon: 29.1187, timeZone: 'Europe/Istanbul', utcOffset: 3 },
+      { name: '费特希耶', lat: 36.621, lon: 29.1164, timeZone: 'Europe/Istanbul', utcOffset: 3 },
+    ],
+    guide: '衣｜清真寺内脱鞋，遮肩过膝，女士备头巾。卡帕多奇亚清晨与午后温差大，分层穿衣。棉花堡石灰华开放步道须赤脚，带鞋袋。\n'
+      + '食｜先看明码标价的菜单，问清烤鱼按份还是按重量计价，确认桌上小菜和服务费是否另收。里拉随换随用，留小额现金。\n'
+      + '住｜格雷梅订洞穴酒店先问露台清晨能否进入、是否遮挡山谷。费特希耶出海前核对集合码头与接送范围。\n'
+      + '行｜伊斯坦布尔用 Istanbulkart 搭乘公交、地铁和渡轮。通过 BiTaksi 或 Uber 叫出租车，上车确认打表。核对 IST / SAW 双机场代码，跨城转机留足时间。',
+    visa: '通过土耳其官方电子签入口 e-Visa 按护照签发国、证件类型和出行日期核查免签或签证政策、护照有效期及附加条件。受雇摄制另向使领馆核实入境资格。',
+    rules: '境外携带无人机入境审批严格，出发前向海关核实机型与入境文件，未获所需批准可能被海关暂扣。另查土耳其民航局 SHGM 的 IHA 系统，按外籍飞手流程申请飞行许可。未经明确批准，卡帕多奇亚热气球空域和伊斯坦布尔市区按禁飞处理。\n清真寺内不用闪光灯和三脚架，礼拜时暂停拍摄，拍人先征得同意。博物馆通票不含专业拍摄许可。',
+    emergency: '报警、消防和急救拨 112。报出城市、街道及附近地标。',
+    sources: [link('土耳其 e-Visa', 'https://www.evisa.gov.tr/en/'), link('SHGM IHA', 'https://iha.shgm.gov.tr/public/index?language=2'),
+      link('SHGM 无人机入境', 'https://web.shgm.gov.tr/en/s/2227-importation-of-unmanned-aerial-vehicle'), link('Müze 博物馆通票', 'https://muze.gov.tr/'), batteries],
+  }),
+  profile('GR', {
+    language: 'el',
+    cities: [
+      { name: '雅典', lat: 37.98, lon: 23.73, timeZone: 'Europe/Athens', utcOffset: 2 },
+      { name: '圣托里尼（伊亚）', lat: 36.4618, lon: 25.3753, timeZone: 'Europe/Athens', utcOffset: 2 },
+      { name: '米科诺斯', lat: 37.4467, lon: 25.3289, timeZone: 'Europe/Athens', utcOffset: 2 },
+      { name: '迈泰奥拉（卡兰巴卡）', lat: 39.7062, lon: 21.6268, timeZone: 'Europe/Athens', utcOffset: 2 },
+    ],
+    guide: '衣｜爱琴海反光强、海风大，带墨镜、防风外套和偏振镜。雅典卫城石面光滑，穿防滑鞋。迈泰奥拉修道院遮肩，男士穿长裤，女士备过膝长裙。\n'
+      + '食｜海岛餐厅点鲜鱼先确认菜单按份、每百克还是每公斤标价，请店员称重并写下总价再下单。\n'
+      + '住｜圣托里尼悬崖酒店常有长段台阶，车辆只能抵达路口。提前约好接应点，问清行李搬运费，摄影包随身带。\n'
+      + '行｜雅典地铁上下车时防扒，背包移到胸前。跳岛船班可能因强风停航，出发前查船公司通知，返程航班前留一个机动日。',
+    visa: schengen + ' 核查护照有效期、旅行医疗保险覆盖范围，随身备好住宿订单、岛间交通凭证与返程机票。',
+    rules: registration + ' 按 EASA 欧盟规则确认是否须完成 A1/A3 培训与考试。希腊民航局 HCAA 要求每次飞行前查 DAGR 空域限制。未经主管部门明确许可，雅典卫城、其他考古遗址和迈泰奥拉修道院区域严禁飞无人机。\n考古遗址通常禁止自行架设三脚架，商业拍摄及专业器材须事先申请许可。修道院内看禁拍标志，尊重礼仪。',
+    emergency: '紧急求助拨 112。海岛上说明岛名、村镇和最近可通车的路口。',
+    sources: [euVisa, easa, link('HCAA 飞行规定', 'https://hcaa.gov.gr/en/where-you-are-allowed-fly-uas-greece'),
+      link('DAGR 空域地图', 'https://dagr.hasp.gov.gr/#map_page'), link('希腊官方考古票务', 'https://hhticket.gr/'), batteries],
   }),
 ]
