@@ -169,8 +169,8 @@ export function SettingsPanel({ dark, setDark }: { dark: boolean; setDark: (valu
         {output && <Field label="已生成的加密串"><textarea readOnly value={output} onFocus={e => e.target.select()} /></Field>}
         <h3>导入配置</h3>
         <Field label="另一台设备生成的加密串"><textarea placeholder="LENSROAM1:..." spellCheck={false}
-          value={input} onChange={e => setInput(e.target.value)} /></Field>
-        <Field label="导入口令"><input type="password" autoComplete="off" placeholder="输入导出时设置的口令"
+          autoCapitalize="none" autoCorrect="off" value={input} onChange={e => setInput(e.target.value)} /></Field>
+        <Field label="导入口令"><input type="password" autoComplete="off" autoCapitalize="none" autoCorrect="off" placeholder="输入导出时设置的口令"
           value={importPassword} onChange={e => setImportPassword(e.target.value)} /></Field>
         <button type="button" className="btn" onClick={() => void transfer.run(importConfig)}>解密并自动填入保存</button>
       </fieldset>

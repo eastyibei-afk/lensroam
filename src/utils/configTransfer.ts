@@ -72,8 +72,8 @@ export async function encryptConfigBundle(bundle: ConfigBundle, passphrase: stri
 
 export async function decryptConfigBundle(encoded: string, passphrase: string): Promise<ConfigBundle> {
   const { subtle } = requireCrypto()
-  const input = encoded.trim()
-  if (!input.startsWith(prefix)) throw new Error('加密串须以 LENSROAM1: 开头。')
+  const input = encoded.replace(/\s+/g, '')
+  if (input.slice(0, prefix.length).toUpperCase() !== prefix) throw new Error('加密串须以 LENSROAM1: 开头。')
   try {
     const base64 = input.slice(prefix.length)
     const binary = atob(base64)
