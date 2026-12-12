@@ -3,11 +3,58 @@ import { seedSpots, southeastAsiaDeep } from '../data/countries/southeastAsiaDee
 import { seedPhrases } from '../data/phrasebooks'
 import type { History } from '../types'
 import { parseAiObject, parseAiTranslation, testAi } from './ai'
+import { decryptConfigBundle, encryptConfigBundle } from './configTransfer'
 import { convert, totals } from './currency'
 import { formatSolar, sunTimes, utcOffsetAt } from './sunTimes'
 import { findOfflineMatch, noOfflineMatch, offlineMatch, translateOnline } from './translate'
 
 afterEach(() => vi.unstubAllGlobals())
+
+describe('跨设备加密迁移配置', () => {
+  const ai = { baseUrl: 'https://example.test/v1', apiKey: crypto.randomUUID(), model: '旅行模型📷' }
+  const sync = { projectUrl: 'https://sync.example.test', anonKey: crypto.randomUUID(), spaceId: 'ab'.repeat(32) }
+  const password = '迁移测试' + crypto.randomUUID()
+
+  it.each([{ ai }, { sync }, { ai, sync }])('单独或同时迁移配置可完整还原 %#', async bundle => {
+    const encoded = await encryptConfigBundle(bundle, password)
+    expect(encoded).toMatch(/^LENSROAM1:[A-Za-z0-9+/]+=*$/)
+    expect(await decryptConfigBundle(encoded, password)).toStrictEqual(bundle)
+  })
+
+  it('重复导出会更新盐和初始向量', async () => {
+    const encode = async () => atob((await encryptConfigBundle({ ai }, password)).split(':')[1])
+    const first = await encode()
+    const second = await encode()
+    expect(first.slice(0, 16)).not.toBe(second.slice(0, 16))
+    expect(first.slice(16, 28)).not.toBe(second.slice(16, 28))
+  })
+
+  it('拒绝错误口令、被篡改的密文和错误前缀', async () => {
+    const encoded = await encryptConfigBundle({ ai }, password)
+    const damaged = encoded.slice(0, 60) + (encoded[60] === 'A' ? 'B' : 'A') + encoded.slice(61)
+    const message = '口令不正确或加密串已损坏。'
+    await expect(decryptConfigBundle(encoded, password + '错')).rejects.toThrow(message)
+    await expect(decryptConfigBundle(damaged, password)).rejects.toThrow(message)
+    await expect(decryptConfigBundle('LENSROAM1:***', password)).rejects.toThrow(message)
+    await expect(decryptConfigBundle('x' + encoded, password)).rejects.toThrow('LENSROAM1:')
+  })
+
+  it.each(['', '    ', '短口令'])('拒绝空白或不足四位的口令 %#', async value => {
+    await expect(encryptConfigBundle({ ai }, value)).rejects.toThrow('至少需要 4 位')
+  })
+
+  it('拒绝空配置或部分无效的组合', async () => {
+    await expect(encryptConfigBundle({}, password)).rejects.toThrow('至少选择')
+    await expect(encryptConfigBundle({ ai: { ...ai, model: ' ' }, sync }, password)).rejects.toThrow('AI')
+    await expect(encryptConfigBundle({ ai, sync: { ...sync, spaceId: '' } }, password)).rejects.toThrow('Supabase')
+  })
+
+  it('缺少 Web Crypto 时提示安全环境要求', async () => {
+    vi.stubGlobal('crypto', {})
+    await expect(encryptConfigBundle({ ai }, password)).rejects.toThrow('HTTPS 或 localhost')
+    await expect(decryptConfigBundle('LENSROAM1:', password)).rejects.toThrow('HTTPS 或 localhost')
+  })
+})
 
 describe('光线时刻', () => {
   it('在春分附近计算赤道的晨昏与黄金、蓝调时段', () => {

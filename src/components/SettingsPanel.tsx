@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Clipboard, CloudDownload, CloudUpload, KeyRound } from 'lucide-react'
 import { createSnapshot, replaceSnapshot, validateSnapshot } from '../db/snapshot'
 import { readAiSettings, saveAiSettings, testAi } from '../utils/ai'
+import { decryptConfigBundle, encryptConfigBundle } from '../utils/configTransfer'
 import { downloadSnapshot, newSpaceId, readSyncSettings, saveSyncSettings, syncSql, uploadSnapshot } from '../utils/supabaseSync'
 import { Field, useAction } from './Forms'
 
@@ -13,6 +14,51 @@ export function SettingsPanel({ dark, setDark }: { dark: boolean; setDark: (valu
   const backup = useAction()
   const copy = useAction()
   const [showSql, setShowSql] = useState(false)
+  const [includeAi, setIncludeAi] = useState(true)
+  const [includeSync, setIncludeSync] = useState(false)
+  const [exportPassword, setExportPassword] = useState('')
+  const [importPassword, setImportPassword] = useState('')
+  const [output, setOutput] = useState('')
+  const [input, setInput] = useState('')
+  const transfer = useAction()
+
+  async function exportConfig() {
+    setOutput('')
+    const encoded = await encryptConfigBundle({
+      ai: includeAi ? ai : undefined,
+      sync: includeSync ? sync : undefined,
+    }, exportPassword)
+    setOutput(encoded)
+    setExportPassword('')
+    try {
+      await navigator.clipboard.writeText(encoded)
+      transfer.setStatus('加密串已复制，请在另一台设备上粘贴。')
+    } catch {
+      transfer.setStatus('无法自动复制，请手动复制上方加密串。')
+    }
+  }
+
+  async function importConfig() {
+    const bundle = await decryptConfigBundle(input, importPassword)
+    const saved = []
+    if (bundle.ai) {
+      saveAiSettings(bundle.ai)
+      setAi(bundle.ai)
+      aiAction.setStatus('')
+      saved.push('AI')
+    }
+    if (bundle.sync) {
+      saveSyncSettings(bundle.sync)
+      setSync(bundle.sync)
+      syncAction.setStatus('')
+      saved.push('Supabase 同步')
+    }
+    setInput('')
+    setImportPassword('')
+    setExportPassword('')
+    setOutput('')
+    transfer.setStatus('已解密并保存 ' + saved.join(' 和 ') + ' 配置。' + (bundle.ai ? '可点击上方“测试 AI 连接”。' : ''))
+  }
 
   return <div className="stack" id="settings">
     <section className="panel stack">
@@ -108,5 +154,27 @@ export function SettingsPanel({ dark, setDark }: { dark: boolean; setDark: (valu
       {showSql && <textarea aria-label="Supabase 建表 SQL" className="sql" readOnly value={syncSql} />}
       {copy.status && <p role="status">{copy.status}</p>}
     </form>
+    <section className="panel stack">
+      <h2>跨设备加密迁移配置</h2>
+      <p className="muted">迁移时，密钥仅在本地用你的口令加密，不会上传到 GitHub 或任何服务器。建议使用长口令，并与加密串分开发送。</p>
+      <fieldset className="stack" disabled={transfer.busy}>
+        <h3>导出上方配置</h3>
+        <div className="row" onChange={() => { setOutput(''); transfer.setStatus('') }}>
+          <label className="row"><input type="checkbox" checked={includeAi} onChange={e => setIncludeAi(e.target.checked)} />包含 AI 接口配置</label>
+          <label className="row"><input type="checkbox" checked={includeSync} onChange={e => setIncludeSync(e.target.checked)} />包含 Supabase 同步配置</label>
+        </div>
+        <Field label="导出口令"><input type="password" autoComplete="off" placeholder="设置至少 4 位临时迁移口令"
+          value={exportPassword} onChange={e => setExportPassword(e.target.value)} /></Field>
+        <button type="button" className="btn" onClick={() => void transfer.run(exportConfig)}>生成并复制加密串</button>
+        {output && <Field label="已生成的加密串"><textarea readOnly value={output} onFocus={e => e.target.select()} /></Field>}
+        <h3>导入配置</h3>
+        <Field label="另一台设备生成的加密串"><textarea placeholder="LENSROAM1:..." spellCheck={false}
+          value={input} onChange={e => setInput(e.target.value)} /></Field>
+        <Field label="导入口令"><input type="password" autoComplete="off" placeholder="输入导出时设置的口令"
+          value={importPassword} onChange={e => setImportPassword(e.target.value)} /></Field>
+        <button type="button" className="btn" onClick={() => void transfer.run(importConfig)}>解密并自动填入保存</button>
+      </fieldset>
+      {transfer.status && <p role="status">{transfer.status}</p>}
+    </section>
   </div>
 }
